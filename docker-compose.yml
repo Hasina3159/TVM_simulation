@@ -1,0 +1,53 @@
+version: "3.9"
+
+services:
+  mqtt-broker:
+    build: ./mqtt-broker
+    container_name: tvm-mqtt-broker
+    ports:
+      - "1883:1883"   # MQTT standard
+      - "9001:9001"   # MQTT over WebSocket (frontend)
+    networks:
+      - tvm-network
+    restart: unless-stopped
+
+  tvm-core:
+    build: ./tvm-core
+    container_name: tvm-core
+    depends_on:
+      - mqtt-broker
+    environment:
+      - MQTT_BROKER_HOST=mqtt-broker
+      - MQTT_BROKER_PORT=1883
+    networks:
+      - tvm-network
+    restart: unless-stopped
+
+  hardware-simulator:
+    build: ./hardware-simulator
+    container_name: hardware-simulator
+    depends_on:
+      - mqtt-broker
+      - tvm-core
+    environment:
+      - MQTT_BROKER_HOST=mqtt-broker
+      - MQTT_BROKER_PORT=1883
+      - EVENT_INTERVAL_MS=4000
+    networks:
+      - tvm-network
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: tvm-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - mqtt-broker
+    networks:
+      - tvm-network
+    restart: unless-stopped
+
+networks:
+  tvm-network:
+    driver: bridge

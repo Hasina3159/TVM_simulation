@@ -1,0 +1,20 @@
+{
+  "name": "tvm-simulator-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Écran utilisateur simplifié du simulateur TVM (Vue.js 3 + MQTT over WebSocket)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "mqtt": "^5.10.1",
+    "vue": "^3.4.21"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.4",
+    "vite": "^5.2.0"
+  }
+}

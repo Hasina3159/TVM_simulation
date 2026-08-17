@@ -1,0 +1,56 @@
+# ==========================================================
+# Stage 1 : builder — compile Paho MQTT (C + C++) et le binaire tvm-core
+# ==========================================================
+FROM ubuntu:22.04 AS builder
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    cmake \
+    git \
+    libssl-dev \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# --- Paho MQTT C (dépendance de Paho MQTT C++) ---
+RUN git clone --branch v1.3.13 --depth 1 https://github.com/eclipse/paho.mqtt.c.git /tmp/paho.mqtt.c \
+    && cmake -S /tmp/paho.mqtt.c -B /tmp/paho.mqtt.c/build \
+        -DPAHO_WITH_SSL=ON -DPAHO_BUILD_STATIC=ON -DPAHO_ENABLE_TESTING=OFF \
+    && cmake --build /tmp/paho.mqtt.c/build --target install -j"$(nproc)"
+
+# --- Paho MQTT C++ ---
+RUN git clone --branch v1.3.2 --depth 1 https://github.com/eclipse/paho.mqtt.cpp.git /tmp/paho.mqtt.cpp \
+    && cmake -S /tmp/paho.mqtt.cpp -B /tmp/paho.mqtt.cpp/build \
+        -DPAHO_BUILD_STATIC=ON -DPAHO_WITH_SSL=ON -DPAHO_BUILD_TESTS=OFF -DPAHO_BUILD_SAMPLES=OFF \
+    && cmake --build /tmp/paho.mqtt.cpp/build --target install -j"$(nproc)"
+
+RUN ldconfig
+
+WORKDIR /app
+COPY CMakeLists.txt ./
+COPY include ./include
+COPY src ./src
+COPY tests ./tests
+
+# nlohmann/json et GoogleTest sont récupérés via FetchContent pendant le build.
+RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build build -j"$(nproc)"
+
+# ==========================================================
+# Stage 2 : runtime — image légère avec juste le binaire
+# ==========================================================
+FROM ubuntu:22.04 AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libssl3 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /usr/local/lib/ /usr/local/lib/
+COPY --from=builder /app/build/tvm_core /usr/local/bin/tvm_core
+RUN ldconfig
+
+ENV MQTT_BROKER_HOST=mqtt-broker
+ENV MQTT_BROKER_PORT=1883
+
+ENTRYPOINT ["/usr/local/bin/tvm_core"]
